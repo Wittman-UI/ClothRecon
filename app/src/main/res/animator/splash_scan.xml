@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bar: starts at rest -> up -> down -> back to the same rest spot, 420 + 540 + 240 = 1200 ms.
+     Its width follows the shirt: it grows going up (wide shoulders) and shrinks back coming down. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:ordering="together">
+    <set android:ordering="sequentially">
+        <objectAnimator
+                android:propertyName="translateY"
+                android:valueFrom="0"
+                android:valueTo="-22.32"
+                android:duration="420"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+        <objectAnimator
+                android:propertyName="translateY"
+                android:valueFrom="-22.32"
+                android:valueTo="5.10"
+                android:duration="540"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+        <objectAnimator
+                android:propertyName="translateY"
+                android:valueFrom="5.10"
+                android:valueTo="0"
+                android:duration="240"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+    </set>
+    <set android:ordering="sequentially">
+        <objectAnimator
+                android:propertyName="scaleX"
+                android:valueFrom="1"
+                android:valueTo="1.18"
+                android:duration="420"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+        <objectAnimator
+                android:propertyName="scaleX"
+                android:valueFrom="1.18"
+                android:valueTo="1"
+                android:duration="540"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+    </set>
+</set>

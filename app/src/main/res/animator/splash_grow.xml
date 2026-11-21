@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shirt starts at 120%, grows to 140%, settles to 100%: 480 + 720 = 1200 ms -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:ordering="sequentially">
+    <set android:ordering="together">
+        <objectAnimator
+                android:propertyName="scaleX"
+                android:valueFrom="1"
+                android:valueTo="1.4"
+                android:duration="480"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+        <objectAnimator
+                android:propertyName="scaleY"
+                android:valueFrom="1"
+                android:valueTo="1.4"
+                android:duration="480"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+    </set>
+    <set android:ordering="together">
+        <objectAnimator
+                android:propertyName="scaleX"
+                android:valueFrom="1.4"
+                android:valueTo="1"
+                android:duration="720"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+        <objectAnimator
+                android:propertyName="scaleY"
+                android:valueFrom="1.4"
+                android:valueTo="1"
+                android:duration="720"
+                android:valueType="floatType"
+                android:interpolator="@interpolator/splash_ease" />
+    </set>
+</set>

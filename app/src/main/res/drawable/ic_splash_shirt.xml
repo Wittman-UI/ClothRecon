@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:name="grow" android:pivotX="54" android:pivotY="54">
+        <path android:name="shirt"
+            android:fillColor="@color/splash_shirt"
+            android:pathData="M47.25,35.35C50.78,39.45 57.22,39.45 60.75,35.35L68.16,38.46Q69.26,38.92 69.64,40.05L72.91,49.72Q73.29,50.85 72.27,51.45L68.26,53.82Q67.24,54.43 66.62,53.40L66.17,52.64Q65.92,52.23 65.92,52.71L65.92,72.74Q65.92,73.93 64.73,73.93L43.27,73.93Q42.08,73.93 42.08,72.74L42.08,52.71Q42.08,52.23 41.83,52.64L41.38,53.40Q40.76,54.43 39.74,53.82L35.73,51.45Q34.71,50.85 35.09,49.72L38.36,40.05Q38.74,38.92 39.84,38.46Z" />
+        <group android:name="scan" android:pivotX="54">
+            <path android:name="gap"
+                android:fillColor="@color/splash_background"
+                android:pathData="M37.66,62.44L70.34,62.44A2.38,2.38,0,0,1,70.34,67.21L37.66,67.21A2.38,2.38,0,0,1,37.66,62.44Z" />
+            <path android:name="bar"
+                android:fillColor="@color/splash_shirt"
+                android:pathData="M37.66,63.51L70.34,63.51A1.31,1.31,0,0,1,70.34,66.14L37.66,66.14A1.31,1.31,0,0,1,37.66,63.51Z" />
+        </group>
+    </group>
+</vector>

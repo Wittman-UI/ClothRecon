@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/splash_shirt"
+        android:pathData="M48.28,37.32C51.27,40.79 56.73,40.79 59.72,37.32L66.00,39.96Q66.93,40.35 67.25,41.30L70.02,49.49Q70.35,50.45 69.48,50.96L66.08,52.97Q65.21,53.48 64.69,52.61L64.31,51.97Q64.10,51.62 64.10,52.03L64.10,69.00Q64.10,70.01 63.09,70.01L44.91,70.01Q43.90,70.01 43.90,69.00L43.90,52.03Q43.90,51.62 43.69,51.97L43.31,52.61Q42.79,53.48 41.92,52.97L38.52,50.96Q37.65,50.45 37.98,49.49L40.75,41.30Q41.07,40.35 42.00,39.96Z" />
+    <path
+        android:fillColor="@color/splash_background"
+        android:pathData="M40.16,60.27L67.84,60.27A2.02,2.02,0,0,1,67.84,64.31L40.16,64.31A2.02,2.02,0,0,1,40.16,60.27Z" />
+    <path
+        android:fillColor="@color/splash_shirt"
+        android:pathData="M40.16,61.18L67.84,61.18A1.11,1.11,0,0,1,67.84,63.40L40.16,63.40A1.11,1.11,0,0,1,40.16,61.18Z" />
+</vector>
