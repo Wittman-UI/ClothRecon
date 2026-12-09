@@ -1,20 +1,21 @@
 # Az elemzés bekötése a frontendbe
 
-Ez a dokumentum arról szól, **hogyan kell a frontendnek meghívnia a backendet**,
+Ez a dokumentum a **szerződés**: mit küld az app a backendnek, és mit kap vissza.
 
+A másik két fájl:
 
-Minden más szükséges változtatást — AndroidManifest engedélyek, Gradle
-függőségek, az eredmény megjelenítése az UI-ban , le van
-írva a [`frontend.val.md`](frontend.val.md) fájlban
+- [`frontend.kesz.md`](frontend.kesz.md) — **mit írtam meg** a frontendben, fájlonként
+- [`frontend.val.md`](frontend.val.md) — **mit kérek tőled**, két részre osztva
+  (ami kell, és ami csak ajánlott)
 
-
-
+A `README.md` alapján dolgoztam, amit nekem írtál. Amit ott átadtál a backend
+oldalnak, azt megírtam; amihez nem adtál felhatalmazást, ahhoz nem nyúltam.
 
 ---
 
 ## 1. Mi működik ma a backend oldalon
 
-A `POST /analyze` **képpel már működik és tesztelt**: a Google Cloud Vision
+A `POST /analyze` **képpel működik és tesztelt**: a Google Cloud Vision
 OBJECT_LOCALIZATION alapján megmondja, van-e ruha a képen, és milyen.
 
 Példa egy valódi válaszra (egy ember kabátban):
@@ -37,7 +38,8 @@ Ruha nélküli képre (például egy macska):
 { "has_clothing": false, "items": [] }
 ```
 
-A **link mód még nem kész** — ha `link`-et küldesz, HTTP 501-et kapok.
+A **link mód még nem kész** — `link` küldésére HTTP 501 a válasz, és az app ki is
+írja a magyarázatot.
 
 ---
 
@@ -48,9 +50,11 @@ A **link mód még nem kész** — ha `link`-et küldesz, HTTP 501-et kapok.
 | Hol fut az app | Base URL |
 |---|---|
 | Android emulátor | `http://10.0.2.2:8000` |
-| Fizikai telefon (ugyanazon a Wi-Fi-n) | `http://<a PC helyi IP-je>:8000` |
+| Fizikai telefon (ugyanazon a Wi-Fi-n) | `http://<a gépem helyi IP-je>:8000` |
 
-A szerver `http`, nem `https` (fejlesztői gép, nincs TLS).
+A szerver `http`, nem `https` (a gépemen fut, nincs TLS). Emiatt kellett a
+manifestbe a cleartext sor, amit tesztelés miatt hozzáadtam — lásd
+`frontend.val.md` A1.
 
 ### A kérés
 
@@ -61,10 +65,10 @@ Content-Type: multipart/form-data
 
 | Mező | Típus | Megjegyzés |
 |---|---|---|
-| `image` | fájl | **JPEG.** A mező neve pontosan `image` legyen. |
-| `link` | szöveg | Opcionális, a link módhoz. egyelőre 501-et ad vissza. |
+| `image` | fájl | **JPEG.** A mező neve pontosan `image`. |
+| `link` | szöveg | A link módhoz. Egyelőre 501-et ad vissza. |
 
-Egy kérésben vagy `image`, vagy `link` menjen, ne mindkettő. A szerver
+Egy kérésben vagy `image`, vagy `link` megy, soha nem mindkettő. A szerver
 `multipart/form-data`-t vár, **nem JSON body-t**.
 
 ### A válaszok
@@ -72,109 +76,43 @@ Egy kérésben vagy `image`, vagy `link` menjen, ne mindkettő. A szerver
 | HTTP | Mit jelent | Body |
 |---|---|---|
 | 200 | Sikeres elemzés | `{"has_clothing": bool, "items": [{"name": str, "score": float}]}` |
-| 400 | Se kép, se link nem jött | `{"detail": "Küldj képet vagy linket."}` |
-| 501 | Link módot kértél, az még nincs kész | `{"detail": "A link mód még nincs kész."}` |
-| 500 | A szerver nincs jól beállítva (hiányzó API kulcs) | `{"detail": "Hiányzik a GOOGLE_API_KEY."}` |
-| 502 | A Google Vision hívás hibázott | `{"detail": "Google Vision hiba"}` |
+| 400 | Se kép, se link nem jött | `{"detail": "Send an image or a link."}` |
+| 501 | Link módot kért, az még nincs kész | `{"detail": "Link mode is not ready yet."}` |
+| 500 | A szerver nincs jól beállítva (hiányzó API kulcs) | `{"detail": "The server is missing its API key."}` |
+| 502 | A Google Vision hívás hibázott | `{"detail": "Google Vision error"}` |
 
-A `detail` mező minden hibánál ott van, és rövid, a felhasználónak is
-megjeleníthető szöveg. A `score` 0 és 1 közötti szám; a backend a 0.5 alatti
-találatokat már el is dobja.
+Minden hibánál van `detail` mező, és az rövid, **angol**, felhasználónak is
+megjeleníthető szöveg — az `Analysis.kt` pontosan ezt adja tovább a snackbarnak.
+Azért angol, mert az app felülete is angol. A `score` 0 és 1 közötti szám; a 0.5
+alattiakat a backend már el is dobja.
 
 ---
 
 ## 3.  az elemzés
 
-### a) Új fájl a hálózati hívásnak
+A részletes leírás a [`frontend.kesz.md`](frontend.kesz.md)-ben van, itt csak az,
+ami a szerződéshez tartozik:
 
-Hogy a meglévő kódba minél kevesebbet kelljen belenyúlni, az elemzés külön
-fájlba kerül, például `app/src/main/java/com/wit/clothrecon/Analysis.kt`.
-Ebben lesz:
-
-- a `POST /analyze` hívás (multipart, `image` mező)
-- a válasz JSON kiolvasása egy Kotlin adatosztályba
-- a hibák átfordítása felhasználónak mutatható szöveggé
-
-```kotlin
-data class ClothingItem(val name: String, val score: Float)
-
-sealed interface AnalysisState {
-    object Idle : AnalysisState
-    object Loading : AnalysisState
-    data class Success(val hasClothing: Boolean, val items: List<ClothingItem>) : AnalysisState
-    data class Error(val message: String) : AnalysisState
-}
-```
-
-Ehhez kell egy HTTP library és egy base URL beállítás — ezeket a
-`frontend.val.md` 1. és 2. pontja .
-
-### b) A kép előkészítése: JPEG-be kell tömöríteni
-
-Ez a legfontosabb technikai tudnivaló. A `PhotoViewModel.copyToCache()` a
-kiválasztott fájlt **változtatás nélkül** másolja a cache-be. Egy mai Android
-telefon galériájából ez gyakran **HEIC** fájl, és **a Google Vision a HEIC-et
-nem tudja feldolgozni**. Ha nyersen töltjük fel, 502-t fogunk kapni, látszólag
-ok nélkül.
-
-(A videóból kivágott képkocka, `setFrame()`, már JPEG — az rendben van.)
-
-Szóval feltöltés előtt Bitmapből JPEG-et kell készíteni. Erre a
-`PhotoViewModel`-ben **már ott van két kész belépési pont**, amit nem kell
-módosítani, csak meghívni:
-
-```kotlin
-suspend fun loadOriginalBitmap(maxSide: Int = 2048): Bitmap?
-suspend fun loadFramedBitmap(maxSide: Int = 2048): Bitmap?
-```
-
-Mindkettő helyesen elforgatja a képet az EXIF alapján, és lekicsinyíti. Ezek
-egyikéből egy `compress(Bitmap.CompressFormat.JPEG, 90, out)` adja a feltöltendő
-bájtokat. Egy 1024–1600 px-es leghosszabb oldal a Visionnek bőven elég, és
-sokkal gyorsabb a feltöltés.
-
-**Egyeztetni kell** (lásd `frontend.val.md` 5. pont): a `loadFramedBitmap()` azt
-küldi, amit a felhasználó a kereten belül *lát* (9:16, 1:1 vagy 16:9 kivágás), a
-`loadOriginalBitmap()` a teljes képet.
-
-### c) A `MainActivity.kt:598` TODO kiváltása
-
-Itt van most a szimulált elemzés:
-
-```kotlin
-state.analyzing = true
-haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-scope.launch {
-    delay(6000.milliseconds) // TODO: replace with the real analysis. Unlock when it finishes.
-    state.holdMode = false
-    state.analyzing = false
-}
-```
-
-A `delay(6000)` helyére jön a valódi hívás. A meglévő `state.analyzing`
-mechanizmus pont jó erre: amíg igaz, a gomb zárolt. Két dologra kell figyelni:
-
-- A hívás **hibázhat is**, nem csak sikerülhet. A `holdMode`/`analyzing`
-  visszaállítása `finally`-be kerüljön, különben egy hálózati hiba után a gomb
-  örökre zárolva marad.
-- A valódi hívás lehet, hogy **1 másodperc alatt** lefut, a mostani animáció
-  viszont 6 másodperc. Érdemes lehet egy minimum megjelenítési idő, hogy ne
-  villanjon .
-
-Ez az egyetlen pont, ahol a `MainActivity.kt`-be bele kell nyúlni, és pontosan
-az elemzés indítása. 
-
-### d) Timeout
-
-A backend 20 másodpercet vár a Google Visionre. A kliens timeoutja ennél
-nagyobb legyen (30 másodperc körül), különben a kliens hamarabb feladja, mint a
-szerver. Ez a hálózati kliens beállítása, tehát a mi részünk.
+- **JPEG-et küldök**, nem a cache-ben lévő fájlt. A galériából választott fájl
+  mai telefonon gyakran HEIC, amit a Vision nem tud feldolgozni. Ezért
+  `loadOriginalBitmap()` + `compress(JPEG, 90)`.
+- **A kép leghosszabb oldala 1600 px.** A Visionnek ennél több nem kell, és így
+  gyors a feltöltés.
+- **A teljes képet küldöm** (`original`), nem a keretre vágottat — a javasolt
+  bekötésedben is ez volt.
+- **A kliens 30 másodpercet vár.** A backend maga 20 másodpercet vár a Visionre,
+  szóval a kliensnek ennél tovább kell.
+- **Az elemzés megszakad, ha közben megváltozik a tartalom** (megosztott link
+  érkezhet elemzés közben) — erre te figyelmeztettél a README-ben.
 
 ---
 
 ## 4. tesztek
 
-A backendet a fejlesztői gépen kell futtatni:
+A backendet a **saját gépeden is tudod futtatni** — a telepítés és az indítás
+lépései a [`futtatas.md`](futtatas.md)-ben vannak, az API kulcsot külön odaadom.
+
+Indítás, ha a telepítés már megvan:
 
 ```powershell
 cd backend
@@ -183,5 +121,4 @@ uvicorn main:app --reload --host 0.0.0.0
 ```
 
 Ha fut, **böngészőből is próbálható**, app nélkül: `http://localhost:8000/docs`
-— ott a `/analyze` végpontnál van egy „Try it out" gomb, feltöltesz egy képet, és
-látod a pontos választ. Érdemes ezzel kezdeni.
+— ott a `/analyze` végpontnál van egy „Try it out" gomb, feltöltesz egy képet stb.

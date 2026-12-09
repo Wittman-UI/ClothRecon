@@ -1,71 +1,131 @@
-# Kért változtatások a frontendben
+# Amit kérek tőled
 
-Ebben a fájlban azok a frontend-változtatások vannak összegyűjtve, amiket a
-backend bekötése megkíván, de az elemzéshez nem szügséges .
+A `README.md` alapján dolgoztam, amit nekem írtál. Amit ott átadtál a backend
+oldalnak, azt megírtam — hogy pontosan mit, az a
+[`frontend.kesz.md`](frontend.kesz.md) fájlban van. Amihez nem adtál
+felhatalmazást, ahhoz nem nyúltam: az van ebben a fájlban.
 
+A fájl két részre van osztva:
 
-Az elemzés bekötését (a hálózati hívást és a válasz feldolgozását) én írom meg,
-az le van írva a [`frontend.md`](frontend.md) fájlban.
-
-Minden pontnál ott van a **fájl**, hogy **miért** kell, és hogy **mi történik, ha
-kimarad**.
+- **A. rész — ez kell** az elemzés működéséhez. Két pont van benne, és mindkettőt
+  tesztelés miatt már hozzáadtam, szóval döntened kell róluk
+- **B. rész — ez ajánlott**, a UI-ra vonatkozik, és nélküle is működik minden
 
 ---
 
-## 1. `app/src/main/AndroidManifest.xml` — internet engedély és cleartext HTTP
+# A. rész — ami kell, különben nem működik
 
-**Miért:** jelenleg csak a `CAMERA` engedély van kérve, internet nincs. Az app
-így egyáltalán nem tud hálózatot használni.
+## A1. `AndroidManifest.xml` — cleartext HTTP (ezt hozzáadtam, döntsd el, maradhat-e)
 
-Kell egy új sor a `<manifest>` tagen belülre:
+**Ezt az egy sort tesztelés miatt magam írtam hozzá.** Nélküle egyetlen hívás sem
+fut le, szóval nem tudtam volna kipróbálni, hogy egyáltalán működik-e az elemzés.
+Külön szólok róla, mert a README-ben ezt nem adtad át nekem: a te fájlod, és a te
+döntésed, hogy így marad-e.
 
-```xml
-<uses-permission android:name="android.permission.INTERNET" />
-```
-
-**Plusz:** a backend sima HTTP-n fut (fejlesztői gép, nincs TLS), amit az
-Android 9 (API 28) óta alapból blokkol. Ezért vagy az `<application>` tagre:
+Ez került az `<application>` tagre:
 
 ```xml
 android:usesCleartextTraffic="true"
 ```
 
-vagy — ha szebben szeretnéd — egy `res/xml/network_security_config.xml`, ami
-csak a `10.0.2.2`-re és a helyi hálózatra engedi a cleartextet, és csak a debug
-buildben. **ezt rád bízom**, a backendnek mindegy.
+**Miért kell:** az `INTERNET` engedély önmagában nem elég. A backend sima HTTP-n
+fut (a gépemen, nincs TLS), amit az Android 9 (API 28) óta alapból blokkol.
+Enélkül minden elemzés ezzel a snackbar üzenettel végződik: „Could not reach the
+server. Is the backend running?" — pedig a backend fut, csak a platform már a
+kapcsolat előtt eldobja a hívást (`CLEARTEXT communication not permitted`).
 
-**Ha kimarad:** minden hálózati hívás azonnal hibára fut
-(`SecurityException`, illetve `CLEARTEXT communication not permitted`).
+**Amit érdemes tudni róla:** ez az attribútum az egész appra engedi a
+titkosítatlan HTTP-t, minden buildben. A szebb megoldás egy
+`res/xml/network_security_config.xml` lenne, ami csak a `10.0.2.2`-re engedi, és
+csak debug buildben — **de a `res/` mappát kizártad a README-ben, oda nem
+nyúltam.** Ha átteszed oda, szólj, és kiveszem ezt a sort.
+
+A manifestbe egy kommentet is írtam a sor fölé, hogy később is látszódjon, miért
+van ott.
+
+## A2. Helyi hálózati engedély — Android 17 (ezt is hozzáadtam, döntsd el, maradhat-e)
+
+**Ezt is tesztelés miatt írtam hozzá, és a README-ben ezt sem adtad át.** Nélküle
+Android 17-en egyetlen elemzés sem jut el a backendig.
+
+**Miért kell:** az app `targetSdk = 37`-re készül, vagyis Android 17-re. Az
+Android 17-től kezdve egy app **csak külön engedéllyel érhet el helyi hálózati
+címet**, és a `10.0.2.2` (az emulátorból a gépem) ilyennek számít. Az engedély
+nélkül a rendszer csendben eldobja a kérést, és az app csak annyit lát, hogy
+„Could not reach the server" — pedig a backend fut, és a cleartext sor (A1) is
+benne van. Ezt úgy derítettem ki, hogy az emulátor parancssorából ugyanaz a kérés
+átment, az appból viszont nem.
+
+Két helyen változtattam:
+
+**`AndroidManifest.xml`** — egy sor, kommenttel:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+```
+
+**`MainActivity.kt`** — ez futás közben kért engedély (mint a kamera), ezért
+kódot is kellett írni hozzá, ugyanúgy, ahogy a `cameraPermission`-t megcsináltad:
+
+- a fájl elején egy `LOCAL_NETWORK_PERMISSION` konstans és egy
+  `hasLocalNetworkPermission()` függvény. A konstans szövegként van megadva, nem
+  `Manifest.permission.…`-ként, hogy régebbi SDK-val is forduljon. A függvény
+  Android 17 alatt mindig `true`-t ad, ott nincs ilyen engedély;
+- az `UploadScreen`-ben egy `localNetworkPermission` launcher és egy
+  `LaunchedEffect(Unit)`, ami **az app indulásakor egyszer megkérdezi** az
+  engedélyt, hogy ne az első elemzés közben ugorjon fel;
+- a `runAnalysis()` elején egy ellenőrzés: ha az engedély közben sincs meg, újra
+  kéri, és a snackbarban kiírja: „Allow local network access, then try again."
+  Így a felhasználó nem a félrevezető „Could not reach the server" üzenetet
+  kapja.
+
+**Amit érdemes tudni róla:** ha a backend egyszer rendes, interneten elérhető
+címre kerül (nem helyi IP-re), ez az engedély már nem kell, és kivehető. Addig
+viszont fejlesztéshez szükséges. Ha a felugró ablakot máshol vagy máshogy
+szeretnéd (például csak az első elemzéskor), az UI döntés — szólj, és átteszem.
 
 ---
 
-## 2. `app/build.gradle.kts` — HTTP library
+# B. rész — ami ajánlott, de nélküle is megy
 
-**Miért:** nincs HTTP kliens a függőségek között (se OkHttp, se Retrofit, se
-Ktor), és JSON-feldolgozó sincs.
+Ezek mind működő állapotból indulnak. Egyik sem blokkol semmit, csak szebb vagy
+kényelmesebb lesz tőlük.
 
-Valamelyik kell, és **a te döntésed, melyik**.
+## B1. Az eredmény megjelenítése — a te döntésed
 
-- **OkHttp** — a legkevesebb új fogalom, a `MultipartBody.Builder` készen van benne
-- **Ktor client** — ha coroutine-os, Kotlin-natív API-t szeretnél
-- **Retrofit** (OkHttp felett) — ha arra számítasz(ezt egyelőre én nem tudom), hogy sok végpont lesz
+A README-ben ezt írtad: *„Eredménynézet még nincs. Az eredmény helye még nyitott
+kérdés."* Mivel nem adtad át, és ez tisztán UI munka, nem csináltam hozzá új
+felületet.
 
-A JSON-hoz vagy `kotlinx-serialization` (ehhez a Kotlin serialization plugin is
-kell a `gradle/libs.versions.toml`-ba), vagy a beépített `org.json` .
+**Addig a meglévő `showMessage()` snackbaredben jelenik meg az eredmény**, három
+esetben:
 
-**Amit kérek:** írd meg, melyiket választottad, és ahhoz igazítom az
-elemzés kódját. Addig nem tudjuk véglegesíteni a hívást.
+| Eset | Mit mutat most |
+|---|---|
+| Van ruha a képen | a nevek felsorolva, például `Jeans, Top, Pants` |
+| Nincs ruha a képen | `No clothing found in this image.` (ez **nem hiba**, 200-as válasz!) |
+| Hiba | a szerver rövid magyarázata, vagy hálózati hibánál egy mondat |
 
----
+Ha rendes eredménynézetet csinálsz, az adat formátuma a
+[`frontend.md`](frontend.md) 2. pontjában van. Szólj, ha szeretnéd, hogy az
+`Analysis.kt` egy állapotot adjon ki a snackbar helyett (`AnalysisResult` már
+most is ilyen), ahhoz igazítom.
 
-## 3. `app/build.gradle.kts` — a base URL ne legyen beégetve
+## B2. `app/build.gradle.kts` — a base URL beégetve van
 
-**Miért:** emulátorban `10.0.2.2:8000`, fizikai telefonon a PC helyi IP-je,
-később meg egy igazi szerver. Ha a kódban van, minden váltáshoz kódot kell
-szerkeszteni.(szerintem egyéni készüléken, ez változik,majd megnézem)
+A backend címe most egy konstans az `Analysis.kt` elején:
 
-Javaslat: `buildConfigField`. Ehhez **AGP 8 óta külön be kell kapcsolni** a
-`buildConfig`-ot, ami most nincs bekapcsolva:
+```kotlin
+private const val BACKEND_URL = "http://10.0.2.2:8000"
+```
+
+**Emulátorban ez működik.** Fizikai telefonon viszont a gépem helyi IP-je kell,
+szóval váltáskor kódot kell szerkeszteni. (Szerintem egyéni készüléken ez
+változik, majd megnézem.)
+
+Ha szebben szeretnéd, `buildConfigField` a megoldás. Ehhez **AGP 8 óta külön be
+kell kapcsolni** a `buildConfig`-ot, ami most nincs bekapcsolva — és ez a te
+fájlod, ezért nem nyúltam hozzá:
 
 ```kotlin
 buildFeatures {
@@ -79,79 +139,82 @@ defaultConfig {
 }
 ```
 
-**Ha kimarad:** működni fog, csak a címet a kódba kell írni, és minden
-emulátor ↔ telefon váltásnál át kell írni.
+## B3. HTTP library — ha szeretnél egyet
+
+Nincs HTTP kliens a függőségek között, és nem is adtam hozzá: a
+`build.gradle.kts` a te fájlod, és a README-ben azt írtad, hogy a könyvtárak
+abban vannak.
+
+Ezért az `Analysis.kt` a platformban már meglévő `HttpURLConnection`-re és
+`org.json`-ra épül. **Működik, és nulla új függőség** — de kézzel állítja össze a
+multipart kérést, ami nem a legszebb kód.
+
+Ha szeretnél rendes klienst, a te döntésed, melyik:
+
+- **OkHttp** — a legkevesebb új fogalom, a `MultipartBody.Builder` készen van benne
+- **Ktor client** — ha coroutine-os, Kotlin-natív API-t szeretnél
+- **Retrofit** (OkHttp felett) — ha arra számítasz (ezt egyelőre én nem tudom), hogy sok végpont lesz
+
+Írd meg, melyiket választod, és átírom rá az `Analysis.kt`-t. **Nem sürgős**, a
+mostani megoldás működik.
+
+## B4. A hold animáció hossza
+
+A valódi hívás **rövidebb is lehet**, mint a mostani 6 másodperces animáció
+(nálam a Vision általában 1–2 másodperc alatt válaszol). Az animáció most
+végigfut, és utána jön az eredmény.
+
+Ha szeretnéd, hogy ne villanjon, vagy hogy az animáció kövesse a valódi időt, az
+UI döntés — nem nyúltam hozzá.
 
 ---
 
-## 4. `app/src/main/java/com/wit/clothrecon/MainActivity.kt:598` — szólunk előre
+## Amiben döntést kérek
 
-**Ez nem kérés, hanem figyelmeztetés, hogy ne írjunk egymás kódjára.**
+Ezekre elég egy-egy mondat:
 
-Itt van most a szimulált elemzés, és **ezt az egy helyet módosítom**
-(ez tartozik az elemzéshez):
-
-```kotlin
-scope.launch {
-    delay(6000.milliseconds) // TODO: replace with the real analysis. Unlock when it finishes.
-    state.holdMode = false
-    state.analyzing = false
-}
-```
-
-A `delay(6000)` helyére kerül a valódi hívás, a `state.analyzing` /
-`state.holdMode` logikát pedig érintetlenül hagyjuk — csak `finally`-be tesszük
-a visszaállítást, hogy egy hálózati hiba ne hagyja örökre zárolva a gombot.
-
-
+1. **A cleartext sor** (A1), amit tesztelés miatt hozzáadtam: maradhat így, vagy
+   átteszed a `network_security_config.xml`-be? Ha átteszed, kiveszem.
+2. **A helyi hálózati engedély** (A2), amit szintén tesztelés miatt adtam hozzá:
+   maradhat így, és jó helyen kérdez rá az app (induláskor)?
+3. **Az eredménynézet** (B1): maradhat a snackbar egyelőre, vagy csinálsz hozzá
+   felületet? Ha igen, kell neked állapot a snackbar helyett?
+4. **A `score`-t** (a 0–1 közötti biztonsági szám) mutassuk a felhasználónak,
+   vagy csak belső infó legyen? Most nem mutatom.
+5. **Link mód**: a backend egyelőre 501-et ad rá, és az app most ki is írja a
+   szerver magyarázatát. Jó így, vagy a linknél inkább ne is induljon el az
+   elemzés, amíg nincs kész?
 
 ---
 
-## 5. Az eredmény megjelenítése — UI, a te döntésed
+## Két dolog, amit érdemes tudnod
 
-**Miért:** az elemzés eredményének megjelenítésére ma semmi nincs az UI-ban.
-A backend már ad adatot, de nincs hova tenni. Ez tisztán UI munka, ezért nem
-nyúlok hozzá.
+### A duplikált neveket a frontend szűri
 
-Három esetet kell kezelni:
+Ugyanaz a név **többször is jöhet** a backendtől (például a „Top" kétszer), mert
+a Vision ugyanazt a ruhadarabot két helyen is megtalálja a képen. Egyetértek
+veled abban, hogy ezt itt jobb szűrni, eggyel kevesebb hátsó munka — **a
+snackbarban már `distinctBy { it.name }`-mel megy**. Ha rendes eredménynézetet
+csinálsz, ott is érdemes.
 
-- **`has_clothing == true`** — a találatok listája (név + esetleg pontszám).
-  **Figyelem:** ugyanaz a név **többször is szerepelhet** (a példában a „Top"
-  kétszer), mert a Vision ugyanazt a ruhadarabot két helyen is megtalálja a
-  képen. Vagy szűrd nevenként a legjobb pontszámúra, vagy szólj, és **a
-  backendben szűrjük** — szerintem az utóbbi jobb, akkor neked nem kell vele
-  foglalkozni.
-- **`has_clothing == false`** — „Nem találtunk ruhát ezen a képen" típusú
-  üzenet. **Ez nem hiba, 200-as válasz!**
-- **hiba** — a válasz `detail` szövegének kiírása. Erre jó lesz a már létező
-  `showMessage()` snackbar függvény az `UploadScreen`-ben.
+### HEIC — pontosítás a README-hez
 
-Az adat formátuma a [`frontend.md`](frontend.md) 2. pontjában van.
+A README-ben a cache-ben lévő fájlról ez áll: *„Közvetlenül feltöltheted,
+dekódolás nélkül."* A Google Visionnél ez sajnos nem működik: a galériából
+választott fájl — ahogy te is írod — bájtról bájtra másolata az eredetinek, ami
+mai telefonon gyakran **HEIC**, és **a Vision a HEIC-et nem tudja feldolgozni**.
 
----
-
-## 6. Amiben döntés kell.
-
-Ezekre elég egy-egy mondat válasz, de a kód véglegesítéséhez kellenek:
-
-1. **Melyik HTTP library?** (2. pont) — enélkül nem tudjuk megírni a hívást.
-2. **Framed vagy original kép** menjen fel? A `loadFramedBitmap()` azt küldi,
-   amit a felhasználó a kereten belül *lát* (9:16, 1:1 vagy 16:9 kivágás), a
-   `loadOriginalBitmap()` a teljes képet. Szerintem a framed a helyes — amit a
-   user bekeretezett, azt akarja elemezni —, de ez UI kérdés, a te hívásod.
-3. **A duplikált neveket** a backend szűrje, vagy a frontend?(szerintem frontend jobb lenne,eggyel kevesebb hátsó munka) (5. pont)
-4. **A `score`-t** mutassuk a felhasználónak, vagy csak belső infó legyen?
-5. **A 6 másodperces hold animáció**: a valódi hívás ennél rövidebb is lehet.
-   Legyen minimum megjelenítési idő, hogy ne villanjon? Ez UI döntés.
-6. **Link mód**: mit mutasson az app addig, amíg 501 jön? A felhasználó ma be
-   tud írni egy TikTok linket, és a backend azt mondja, nincs kész.
+Ezt nem tudhattad, ez a Vision megkötése, nem a te kódod hibája. Ezért a
+`loadOriginalBitmap()`-ot használom (ahogy a README javasolt bekötésében is van),
+és JPEG-be tömörítem feltöltés előtt. **Neked ezzel nem kell semmit tenned.**
 
 ---
 
-## 7. jövő(ami lehet)
+## Amire számíthatsz a jövőben
 
 A válasz JSON **bővülni fog** (részletes ruhatípus, „hol kapható" linkek).
-A mostani `has_clothing` és `items` kulcsokat **megtartjuk**, az új dolgok új
+A mostani `has_clothing` és `items` kulcsokat **megtartom**, az új dolgok új
 kulcsokként jönnek — szóval amit most megírsz, nem fog eltörni.
 
-
+Ha a frontendnek valamilyen konkrét struktúra kényelmesebb lenne, **most szólj**,
+mert most még szabadon alakítható.

@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- ACCESS_LOCAL_NETWORK: from Android 17 (API 37) an app needs it to reach a local address
+         such as the backend at 10.0.2.2. Added so the analysis could be tested;
+         see backend/frontend.val.md A2. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- usesCleartextTraffic: the analysis backend runs on plain HTTP in development.
+         Added so the analysis could be tested; see backend/frontend.val.md A1. -->
     <application
+        android:usesCleartextTraffic="true"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

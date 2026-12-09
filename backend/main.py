@@ -37,7 +37,7 @@ async def detect_clothing(image_bytes: bytes) -> list[dict]:
             json=body,
         )
     if r.status_code != 200:
-        raise HTTPException(status_code=502, detail="Google Vision hiba")
+        raise HTTPException(status_code=502, detail="Google Vision error")
 
     objects = r.json()["responses"][0].get("localizedObjectAnnotations", [])
     return [
@@ -58,11 +58,11 @@ async def analyze(
     link: Optional[str] = Form(None),
 ):
     if image is None and not link:
-        raise HTTPException(status_code=400, detail="Küldj képet vagy linket.")
+        raise HTTPException(status_code=400, detail="Send an image or a link.")
     if image is None:
-        raise HTTPException(status_code=501, detail="A link mód még nincs kész.")
+        raise HTTPException(status_code=501, detail="Link mode is not ready yet.")
     if not API_KEY:
-        raise HTTPException(status_code=500, detail="Hiányzik a GOOGLE_API_KEY.")
+        raise HTTPException(status_code=500, detail="The server is missing its API key.")
 
     found = await detect_clothing(await image.read())
     if not found:

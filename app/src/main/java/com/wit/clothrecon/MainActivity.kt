@@ -232,6 +232,16 @@ private class ActionState {
     var holdJob: Job? = null
 }
 
+/**
+ * From Android 17 (API 37) reaching a local address, like the backend at 10.0.2.2, needs this
+ * runtime permission. Written as a string because older SDKs have no constant for it.
+ */
+private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
+private fun hasLocalNetworkPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 37 ||
+        ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
 // Outer corners fully round, inner corners small
 private val LeftShape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 6.dp, bottomEnd = 6.dp)
 private val RightShape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 28.dp, bottomEnd = 28.dp)
@@ -277,6 +287,19 @@ fun UploadScreen(viewModel: PhotoViewModel) {
         }
     }
 
+    val localNetworkPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) showMessage("Local network access is needed to reach the server")
+    }
+
+    fun requestLocalNetwork() = localNetworkPermission.launch(LOCAL_NETWORK_PERMISSION)
+
+    // Asked once on start, so the first analysis doesn't have to stop for it
+    LaunchedEffect(Unit) {
+        if (!hasLocalNetworkPermission(context)) requestLocalNetwork()
+    }
+
     /** Cancels a hold that hasn't reached the analysis yet and puts the button back to rest. */
     fun resetHold() {
         if (state.analyzing) return
@@ -287,6 +310,48 @@ fun UploadScreen(viewModel: PhotoViewModel) {
             state.holdMode = false
             state.releasing = false
         }
+    }
+
+    /**
+     * The real analysis, in place of the six second timer that used to stand here.
+     * Sends the photo (or the link) to the backend and reports what came back.
+     *
+     * There is no result view yet, so the answer arrives in the snackbar.
+     */
+    suspend fun runAnalysis() {
+        // Without the local network permission Android 17 silently blocks the request,
+        // so ask for it instead of failing with "could not reach the server"
+        if (!hasLocalNetworkPermission(context)) {
+            requestLocalNetwork()
+            showMessage("Allow local network access, then try again.")
+            return
+        }
+
+        // What is being analyzed right now. A link shared from another app can replace the
+        // content while the request is in flight, and an answer about content that is already
+        // gone must not be shown.
+        val startedOn = viewModel.photo?.uri to viewModel.link
+
+        val result = if (viewModel.link.isNotBlank()) {
+            analyzeLink(viewModel.link)
+        } else {
+            viewModel.loadOriginalBitmap(ANALYSIS_MAX_SIDE)
+                ?.let { analyzeImage(it) }
+                ?: AnalysisResult.Failure("The image could not be read.")
+        }
+
+        if (viewModel.photo?.uri to viewModel.link != startedOn) return
+
+        showMessage(
+            when (result) {
+                is AnalysisResult.Failure -> result.message
+                is AnalysisResult.Success -> when {
+                    !result.hasClothing -> "No clothing found in this image."
+                    // Vision can find the same garment twice, so each name is listed once
+                    else -> result.items.distinctBy { it.name }.joinToString { it.name }
+                }
+            }
+        )
     }
 
     // When the keyboard goes away by any route, the text box drops its focus
@@ -422,7 +487,8 @@ fun UploadScreen(viewModel: PhotoViewModel) {
                     state = state,
                     canAnalyze = canAnalyze,
                     onUpload = ::openPicker,
-                    onCamera = ::onCameraButton
+                    onCamera = ::onCameraButton,
+                    onAnalyze = { runAnalysis() }
                 )
             }
         ) { innerPadding ->
@@ -515,7 +581,8 @@ private fun ActionBar(
     state: ActionState,
     canAnalyze: Boolean,
     onUpload: () -> Unit,
-    onCamera: () -> Unit
+    onCamera: () -> Unit,
+    onAnalyze: suspend () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -595,9 +662,14 @@ private fun ActionBar(
                                         state.analyzing = true
                                         haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                                         scope.launch {
-                                            delay(6000.milliseconds) // TODO: replace with the real analysis. Unlock when it finishes.
-                                            state.holdMode = false
-                                            state.analyzing = false
+                                            // finally, not two plain lines: if the analysis throws, the flags
+                                            // still have to come back or the button stays locked for good
+                                            try {
+                                                onAnalyze()
+                                            } finally {
+                                                state.holdMode = false
+                                                state.analyzing = false
+                                            }
                                         }
                                     } else null
 
