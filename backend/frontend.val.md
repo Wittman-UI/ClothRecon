@@ -160,12 +160,13 @@ mostani megoldás működik.
 
 ## B4. A hold animáció hossza
 
-A valódi hívás **rövidebb is lehet**, mint a mostani 6 másodperces animáció
-(nálam a Vision általában 1–2 másodperc alatt válaszol). Az animáció most
-végigfut, és utána jön az eredmény.
+A régi 6 másodperces időzítő helyén most a valódi hívás van, szóval az
+„elemzés” állapot **pontosan addig tart, amíg a backend válaszol**. Nálam a
+Vision általában 1–2 másodperc alatt válaszol, ami jóval rövidebb a 6
+másodpercnél, ezért az elemzés alatti állapot most rövidebb ideig látszik.
 
-Ha szeretnéd, hogy ne villanjon, vagy hogy az animáció kövesse a valódi időt, az
-UI döntés — nem nyúltam hozzá.
+Ha szeretnéd, hogy legyen egy minimális ideje, hogy ne villanjon, az UI döntés —
+nem nyúltam hozzá.
 
 ---
 

@@ -3,7 +3,7 @@
 Ez a leírás neked szól, hogy ne kelljen rám várnod: a backendet a saját gépeden is
 el tudod indítani, és onnantól az emulátorból működik az elemzés.
 
-**Az API kulcsot külön odaadom neked** — azt soha ne tedd a repóba, 
+**Az API kulcsot külön odaadom neked** — azt soha ne tedd a repóba.
 
 
 Egyszer kell végigmenni az 1–4. lépésen, utána már csak az 5. lépés (indítás)
@@ -64,7 +64,8 @@ másolatot**, és írd bele a kulcsot, amit küldtem:
 GOOGLE_API_KEY=a-kulcs-amit-kuldtem
 ```
 
-
+- A `.env` fájl nem kerül fel a GitHubra, a `.gitignore` kizárja. Ezért kell
+  sajátot csinálnod.
 - Ha véletlenül mégis felkerül, azonnal szólj: akkor a kulcsot le kell tiltani a
   Google oldalán, mert a törlés után is visszakereshető marad.
 
@@ -131,6 +132,9 @@ helyett, lásd `frontend.val.md` B2.
 | Amit látsz | Mi a baj |
 |---|---|
 | `Could not reach the server` az appban | Nem fut a backend, vagy kivettük a manifestből a cleartext sort (`frontend.val.md` A1) |
+| `Allow local network access, then try again.` | Android 17-en az app induláskor engedélyt kér a helyi hálózatra, és azt elutasítottad. Engedélyezd (`frontend.val.md` A2) |
+| A változtatásaim nem jelennek meg az emulátorban | Az Android Studio „Apply Changes” gombja (villám) nem viszi át a manifest változásait. Használd a zöld ▶ **Run** gombot |
+| `Google Vision did not answer.` | A backend nem érte el a Google-t: nincs net, vagy túl lassú volt a válasz |
 | `The server is missing its API key.` | Nincs `.env`, vagy nincs benne a `GOOGLE_API_KEY` |
 | `Google Vision error` | A kulcs rossz, lejárt, vagy elfogyott a havi ingyenes keret |
 | `ModuleNotFoundError: No module named 'fastapi'` | Nincs aktiválva a `.venv` (nem látod a `(.venv)` jelet), vagy kimaradt a 3. lépés |

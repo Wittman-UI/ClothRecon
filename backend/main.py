@@ -30,16 +30,26 @@ async def detect_clothing(image_bytes: bytes) -> list[dict]:
             }
         ]
     }
-    async with httpx.AsyncClient(timeout=20) as client:
-        r = await client.post(
-            "https://vision.googleapis.com/v1/images:annotate",
-            params={"key": API_KEY},
-            json=body,
-        )
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.post(
+                "https://vision.googleapis.com/v1/images:annotate",
+                params={"key": API_KEY},
+                json=body,
+            )
+    except httpx.HTTPError:
+        # Időtúllépés vagy nincs kapcsolat: enélkül egy üres 500-as menne vissza
+        raise HTTPException(status_code=502, detail="Google Vision did not answer.")
     if r.status_code != 200:
         raise HTTPException(status_code=502, detail="Google Vision error")
 
-    objects = r.json()["responses"][0].get("localizedObjectAnnotations", [])
+    response = r.json()["responses"][0]
+    # A Vision 200-zal is jelezhet hibát képenként (pl. olvashatatlan kép).
+    # Ezt nem szabad "nincs rajta ruha"-ként visszaadni.
+    if "error" in response:
+        raise HTTPException(status_code=502, detail="Google Vision could not read the image.")
+
+    objects = response.get("localizedObjectAnnotations", [])
     return [
         {"name": o["name"], "score": round(o["score"], 2)}
         for o in objects

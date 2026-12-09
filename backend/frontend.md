@@ -18,7 +18,7 @@ oldalnak, azt megírtam; amihez nem adtál felhatalmazást, ahhoz nem nyúltam.
 A `POST /analyze` **képpel működik és tesztelt**: a Google Cloud Vision
 OBJECT_LOCALIZATION alapján megmondja, van-e ruha a képen, és milyen.
 
-Példa egy valódi válaszra (egy ember kabátban):
+Példa egy valódi válaszra (egy ember farmerben és felsőben):
 
 ```json
 {
@@ -54,7 +54,8 @@ A **link mód még nem kész** — `link` küldésére HTTP 501 a válasz, és a
 
 A szerver `http`, nem `https` (a gépemen fut, nincs TLS). Emiatt kellett a
 manifestbe a cleartext sor, amit tesztelés miatt hozzáadtam — lásd
-`frontend.val.md` A1.
+`frontend.val.md` A1. Android 17-en ezen felül a helyi hálózati engedély is kell,
+mert a `10.0.2.2` helyi címnek számít — lásd `frontend.val.md` A2.
 
 ### A kérés
 
@@ -80,6 +81,8 @@ Egy kérésben vagy `image`, vagy `link` megy, soha nem mindkettő. A szerver
 | 501 | Link módot kért, az még nincs kész | `{"detail": "Link mode is not ready yet."}` |
 | 500 | A szerver nincs jól beállítva (hiányzó API kulcs) | `{"detail": "The server is missing its API key."}` |
 | 502 | A Google Vision hívás hibázott | `{"detail": "Google Vision error"}` |
+| 502 | A Google Vision nem válaszolt időben, vagy nem érhető el | `{"detail": "Google Vision did not answer."}` |
+| 502 | A Google Vision nem tudta feldolgozni a képet | `{"detail": "Google Vision could not read the image."}` |
 
 Minden hibánál van `detail` mező, és az rövid, **angol**, felhasználónak is
 megjeleníthető szöveg — az `Analysis.kt` pontosan ezt adja tovább a snackbarnak.
@@ -88,7 +91,7 @@ alattiakat a backend már el is dobja.
 
 ---
 
-## 3.  az elemzés
+## 3. Hogyan küldöm az elemzést
 
 A részletes leírás a [`frontend.kesz.md`](frontend.kesz.md)-ben van, itt csak az,
 ami a szerződéshez tartozik:
@@ -107,7 +110,7 @@ ami a szerződéshez tartozik:
 
 ---
 
-## 4. tesztek
+## 4. Hogyan tudod tesztelni
 
 A backendet a **saját gépeden is tudod futtatni** — a telepítés és az indítás
 lépései a [`futtatas.md`](futtatas.md)-ben vannak, az API kulcsot külön odaadom.
